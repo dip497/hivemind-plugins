@@ -3,7 +3,8 @@
 manifestVersion: 2
 # Its extension signs in before it says anything and drives hive through `hive ctl`, as this
 # app expects.
-minAppVersion: '2026.10.2'
+# Its conversation is found through resume.find, which the app reads from 2026.12.0.
+minAppVersion: '2026.12.0'
 id: pi
 label: Pi
 bin: pi
@@ -76,6 +77,35 @@ session:
       idPath: id
       require:
         type: session
+  # The session file, read as the conversation your phone and browser show: the person's prompts,
+  # what pi says, the tools it calls and what they gave back. Its thinking says nothing.
+  transcript:
+    id: id
+    at: timestamp
+    said:
+    - require: { type: message, message.role: user }
+      text: message.content
+      who: person
+    - require: { type: message, message.role: user }
+      each: message.content
+      item: { type: text }
+      text: text
+      who: person
+    - require: { type: message, message.role: assistant }
+      each: message.content
+      item: { type: text }
+      text: text
+      who: agent
+    - require: { type: message, message.role: assistant }
+      each: message.content
+      item: { type: toolCall }
+      tool:
+        id: id
+        name: name
+        about: [arguments.path, arguments.file_path, arguments.command, arguments.pattern, arguments.url, arguments.query]
+        input: arguments
+    - require: { type: message, message.role: toolResult }
+      result: { of: message.toolCallId, text: message.content, error: message.isError }
 assets:
 - name: hive-pi-ext.mjs
   file: hive-pi-ext.mjs

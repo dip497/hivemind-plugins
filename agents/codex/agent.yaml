@@ -1,8 +1,9 @@
 # Codex — built-in provider manifest.
 # Authoring format for the def half. See packages/hive-agents/src/manifest.ts.
 manifestVersion: 2
-# Written for the app that hands codex its trust for our hooks (hooks.trust).
-minAppVersion: '2026.10.2'
+# Written for the app that hands codex its trust for our hooks (hooks.trust) and finds its
+# conversation through resume.find.
+minAppVersion: '2026.12.0'
 id: codex
 label: Codex
 bin: codex
@@ -110,6 +111,31 @@ session:
       idPath: payload.id
       require:
         type: session_meta
+  # The session file, read as the conversation your phone and browser show. The person's prompts are
+  # the user messages codex marks as typed (user.text): the context it adds as user messages says
+  # nothing. Then what codex says, the tools it calls and what they gave back.
+  transcript:
+    id: payload.id
+    at: timestamp
+    said:
+    - require: { type: response_item, payload.type: message, payload.role: user, payload.internal_chat_message_metadata_passthrough.content_item_kinds.0: user.text }
+      each: payload.content
+      item: { type: input_text }
+      text: text
+      who: person
+    - require: { type: response_item, payload.type: message, payload.role: assistant }
+      each: payload.content
+      item: { type: output_text }
+      text: text
+      who: agent
+    - require: { type: response_item, payload.type: function_call }
+      tool: { id: payload.call_id, name: payload.name, input: payload.arguments }
+    - require: { type: response_item, payload.type: custom_tool_call }
+      tool: { id: payload.call_id, name: payload.name, input: payload.input }
+    - require: { type: response_item, payload.type: function_call_output }
+      result: { of: payload.call_id, text: payload.output }
+    - require: { type: response_item, payload.type: custom_tool_call_output }
+      result: { of: payload.call_id, text: payload.output }
 # Codex runs a hook only once its user has trusted that exact command. The commands are the same
 # in every tile (the tile is read from the spawn environment), and the document carries codex's
 # trust for these hooks and no others, so it never asks about ours and still asks about any other.
